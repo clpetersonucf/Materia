@@ -512,7 +512,7 @@ const MyWidgetsSettingsDialog = ({ onClose, inst, currentUser, otherUserPerms, o
 					<li className={currentUser.is_student && currentUser.id != inst.user_id ? 'hide' : ''}> 
 						<label htmlFor="defer-attempts">
 							<input type="checkbox" id="defer-attempts" name="terms" checked={state.formData.changes.deferAttempts} onChange={e => handleDeferAttemptsFormDataChange(e.target.checked)}/>
-							Defer attempts to assignment
+							Use allowed attempts from LMS assignment
 						</label>
 					</li>
 					<ul className='to-from'>
@@ -520,7 +520,7 @@ const MyWidgetsSettingsDialog = ({ onClose, inst, currentUser, otherUserPerms, o
 						<li className={currentUser.is_student && currentUser.id != inst.user_id ? 'hide' : ''}>
 							<label htmlFor="defer-availability">
 								<input type="checkbox" id="defer-availability" name="defer-availability" checked={state.formData.changes.deferAvailability} onChange={e => handleDeferAvailabilityFormDataChange(e.target.checked)}/>
-								Defer availability to assignment
+								Use availability from LMS assignment
 							</label>
 						</li>
 						<li className='access'>

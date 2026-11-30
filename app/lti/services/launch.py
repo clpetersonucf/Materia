@@ -10,7 +10,6 @@ from lti_tool.utils import get_launch_from_request
 
 # from pprint import pformat
 
-
 logger = logging.getLogger(__name__)
 
 
@@ -255,6 +254,28 @@ class LTILaunchService:
             "https://purl.imsglobal.org/spec/lti/claim/context", {}
         )
         return context_claim.get("id")
+
+    @staticmethod
+    def get_availability(launch):
+        """Return Canvas assignment availability values from the LTI custom claim."""
+        custom = launch.get(
+            "https://purl.imsglobal.org/spec/lti/claim/custom", {}
+        )
+        return {
+            "start": custom.get("start_time"),
+            "end": custom.get("end_time"),
+        }
+
+    @staticmethod
+    def get_attempts(launch):
+        """Return Canvas attempt limit and the current student's used attempts."""
+        custom = launch.get(
+            "https://purl.imsglobal.org/spec/lti/claim/custom", {}
+        )
+        return {
+            "student": custom.get("student_attempts"),
+            "allowed": custom.get("allowed_attempts"),
+        }
 
     @staticmethod
     def get_context_title(launch):

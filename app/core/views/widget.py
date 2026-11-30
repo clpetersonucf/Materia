@@ -120,12 +120,17 @@ class WidgetPlayView(
 
     def get_validation(self, request, instance):
         context_id = ""
+        availability = {"start":"", "end":""}
+        attempts = {"student":0, "allowed":0}
 
         if LTILaunchService.is_initial_launch(request):
             try:
                 launch = LTILaunchService.get_launch_data_from_request(request)
                 if launch is not None:
                     context_id = LTILaunchService.get_context_id(launch)
+                    availability = LTILaunchService.get_availability(launch)
+                    attempts = LTILaunchService.get_attempts(launch)
+
             except LtiException:
                 # Note that this exception is unlikely to occur here: failed launch recovery should be captured
                 # in on_lti_launch_success below, since that mixin method is fired first.
@@ -151,6 +156,8 @@ class WidgetPlayView(
             is_preview=False,
             is_embedded=is_embedded,
             context_id=context_id,
+            availability=availability,
+            attempts=attempts,
         )
 
         return validation

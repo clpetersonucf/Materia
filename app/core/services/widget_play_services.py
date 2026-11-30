@@ -132,6 +132,8 @@ class WidgetPlayValidationService:
         is_preview=False,
         is_embedded=False,
         context_id=None,
+        availability=None,
+        attempts=None,
     ):
 
         autoplay = parse_bool(request.GET.get("autoplay", None), True)
