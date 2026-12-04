@@ -7,6 +7,7 @@ from core.utils.http_util import parse_bool
 from django.contrib.auth.models import AnonymousUser
 from django.db import transaction
 from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 from lti.ags.util import AGSUtil
 from lti.services.launch import LTILaunchService
 
@@ -34,6 +35,9 @@ class WidgetPlayInitService:
             widget_instance=instance,
             resource_link=LTILaunchService.get_resource_link(launch_data),
         )
+        availability = LTILaunchService.get_availability(launch_data)
+        attempts = LTILaunchService.get_attempts(launch_data)
+
         if deployment_id is not None:
             association = associations.get(deployment_id=deployment_id)
         else:
@@ -48,6 +52,10 @@ class WidgetPlayInitService:
             ags_line_item=AGSUtil.get_line_item_from_launch(launch_data) or "",
             ags_user_id=AGSUtil.get_ags_user_id(launch_data) or "",
             ags_scoring_enabled=AGSUtil.is_ags_scoring_available(launch_data),
+            assignment_start_at=availability["start"],
+            assignment_end_at=availability["end"],
+            student_attempts=attempts["student"],
+            allowed_attempts=attempts["allowed"],
         )
 
     @staticmethod
@@ -125,6 +133,68 @@ class WidgetPlayValidationService:
     VALID = "valid"
 
     @staticmethod
+    def availability_status(availability, instance):
+        if not instance.is_avail_deferred():
+            start = instance.open_at
+            end = instance.close_at
+        else:
+            if availability is None or availability.get("end") is None:
+                return {
+                    "is_open": True,
+                    "is_closed": False,
+                    "does_open": False,
+                    "does_close": False,
+                    "will_open": False,
+                    "will_close": False,
+                    "always_open": True,
+                }
+            else:
+                dates = []
+                for value in (availability.get("start"), availability.get("end")):
+                    value = parse_datetime(value)
+                    if value is not None and timezone.is_naive(value):
+                        value = timezone.make_aware(value)
+                    dates.append(value)
+                start, end = dates
+
+        now = timezone.now()
+
+        does_open = start is not None
+        does_close = end is not None
+        always_open = not does_open and not does_close
+        will_open = does_open and start > now
+        will_close = does_close and end > now
+        is_open = always_open or (
+            (not does_open or start < now) and (will_close or not does_close)
+        )
+        is_closed = not always_open and (does_close and end < now)
+
+        return {
+            "is_open": is_open,
+            "is_closed": is_closed,
+            "does_open": does_open,
+            "does_close": does_close,
+            "will_open": will_open,
+            "will_close": will_close,
+            "always_open": always_open,
+        }
+
+    
+    @staticmethod
+    def attempts_status(attempts, instance, user, context_id=""):
+        if not instance.is_attempt_deferred():
+            return instance.user_has_attempts(user, context_id)
+
+        if attempts is None or attempts["allowed"] in (None, -1) or attempts["student"] in (None, -1):
+            return True
+
+        allowed = attempts["allowed"]
+        used = attempts["student"]
+
+        # Embedded Play Again has no recovery play-state token; counting is deferred.
+        return allowed - used > 0
+
+    @staticmethod
     def validate_widget_context(
         request,
         instance,
@@ -144,12 +214,14 @@ class WidgetPlayValidationService:
         if not instance.playable_by_current_user(request.user):
             return WidgetPlayValidationService.INVALID_NOT_PLAYABLE
 
-        instance_availability = instance.availability_status()
+        instance_availability = WidgetPlayValidationService.availability_status(availability,instance)
         if not is_preview and not instance_availability["is_open"]:
             return WidgetPlayValidationService.INVALID_NOT_YET_OPEN
 
         if not has_guest_access:
-            if not instance.user_has_attempts(request.user, context_id):
+            if not WidgetPlayValidationService.attempts_status(
+                attempts, instance, request.user, context_id
+            ):
                 return WidgetPlayValidationService.INVALID_NO_ATTEMPTS
 
         if not is_preview and instance.is_draft:

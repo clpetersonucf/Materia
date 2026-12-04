@@ -120,8 +120,9 @@ class WidgetPlayView(
 
     def get_validation(self, request, instance):
         context_id = ""
-        availability = {"start":"", "end":""}
-        attempts = {"student":0, "allowed":0}
+        availability = None
+        attempts = None
+        play_state = None
 
         if LTILaunchService.is_initial_launch(request):
             try:
@@ -139,11 +140,15 @@ class WidgetPlayView(
                 )
 
         elif LTILaunchService.is_recovery_launch(request):
-            play = LogPlay.objects.filter(pk=request.GET.get("token")).first()
-            if play:
-                context_id = play.context_id
-            else:
+            play_id = request.GET.get("token")
+            play_state = LTILaunchService.get_launch_from_play(play_id) if play_id else None
+            if (play_state is None):
                 raise LtiException("Invalid token for context id recovery")
+            context_id = play_state.play.context_id
+            availability = LTILaunchService.get_availability_from_play_state(play_state)
+            attempts = LTILaunchService.get_attempts_from_play_state(
+                play_state, request.user, instance
+            )
 
         # Check if this instance is a guest/demo instance
         has_guest_access = instance.guest_access
@@ -158,6 +163,13 @@ class WidgetPlayView(
             context_id=context_id,
             availability=availability,
             attempts=attempts,
+        )
+        logger.info(
+            "Widget play validation: instance=%s availability=%s attempts=%s result=%s",
+            instance.id,
+            availability,
+            attempts,
+            validation,
         )
 
         return validation
@@ -514,7 +526,15 @@ def _create_player_context(
 
     login_messages = []
     if validation == WidgetPlayValidationService.INVALID_NOT_YET_OPEN:
-        login_messages = _generate_widget_login_messages(request.user, instance)
+        if instance.is_avail_deferred():
+            login_messages = {
+                "summary": "Assignment unavailable",
+                "desc": "This assignment is not currently available.",
+                "start": None,
+                "end": None,
+            }
+        else:
+            login_messages = _generate_widget_login_messages(request.user, instance)
         return _create_widget_not_open_page(
             instance, request, login_messages, is_embedded
         )

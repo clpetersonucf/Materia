@@ -1,7 +1,28 @@
 import re
+from datetime import datetime
 
 
 class ValidatorUtil:
+
+    @staticmethod
+    def str_is_date(s: str | None) -> bool:
+        if not isinstance(s, str):
+            return False
+        try:
+            datetime.fromisoformat(s)
+            return True
+        except ValueError:
+            return False
+
+    @staticmethod
+    def str_is_int(s: str) -> bool:
+        if not isinstance(s, str):
+            return False
+        try:
+            int(s)
+            return True
+        except ValueError:
+            return False
 
     # Stand-in for PHP's is_numeric function, which accepts numbers or strings
     # 23    # True

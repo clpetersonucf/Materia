@@ -1,3 +1,4 @@
+import logging
 from urllib.parse import urlsplit
 
 from api.authentication import EmbeddedBearerAuthentication, EmbeddedGrant
@@ -23,6 +24,7 @@ from django.shortcuts import get_object_or_404
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
 from lti.services.auth import LTIAuthService
+from lti.services.launch import LTILaunchService
 from lti_tool.models import LtiDeployment
 from pylti1p3.deep_link import DeepLink
 from pylti1p3.deep_link_resource import DeepLinkResource
@@ -31,6 +33,8 @@ from rest_framework.exceptions import AuthenticationFailed, NotFound, Permission
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.views import APIView
+
+logger = logging.getLogger(__name__)
 
 
 class EmbeddedPlayRequestSerializer(serializers.Serializer):
@@ -58,12 +62,23 @@ class EmbeddedPlayView(APIView):
         if not instance.guest_access and not isinstance(grant, EmbeddedGrant):
             raise AuthenticationFailed("Please relaunch this widget from your LMS.")
         context_id = grant.context_id if grant else ""
+        availability = (LTILaunchService.get_availability(grant.launch_data) if grant else None)
+        attempts = LTILaunchService.get_attempts(grant.launch_data) if grant else None
         validation = WidgetPlayValidationService.validate_widget_context(
             request,
             instance,
             has_guest_access=instance.guest_access,
             is_embedded=True,
             context_id=context_id,
+            availability=availability,
+            attempts=attempts,
+        )
+        logger.info(
+            "Embedded widget play validation: instance=%s availability=%s attempts=%s result=%s",
+            instance.id,
+            availability,
+            attempts,
+            validation,
         )
         if validation != WidgetPlayValidationService.VALID:
             messages = {

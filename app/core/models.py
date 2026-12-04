@@ -626,6 +626,10 @@ class LtiPlayState(models.Model):
     ags_line_item = models.CharField(max_length=255, db_collation="utf8_bin")
     ags_user_id = models.CharField(max_length=255, db_collation="utf8_bin")
     ags_scoring_enabled = models.BooleanField(default=True)
+    assignment_start_at = models.DateTimeField(default=None, null=True)
+    assignment_end_at = models.DateTimeField(default=None, null=True)
+    student_attempts = models.PositiveIntegerField(default=None, null=True)
+    allowed_attempts = models.IntegerField(default=None, null=True)
     submission_status = models.CharField(
         max_length=26,
         choices=SubmissionStatus.choices,
@@ -1160,6 +1164,12 @@ class WidgetInstance(models.Model):
     @property
     def is_copied_from_library(self):
         return self.library_entry is not None and self.library_snapshot is not None
+
+    def is_avail_deferred(self):
+        return self.defer_availability
+
+    def is_attempt_deferred(self):
+        return self.defer_attempts
 
     def attempts_left_for_user(self, user: User, context: str = ""):
         from core.services.semester_service import SemesterService

@@ -2,6 +2,7 @@ import logging
 import re
 import time
 
+from core.utils.validator_util import ValidatorUtil
 from core.message_exception import MsgNotFound
 from core.models import LogPlay, Lti, LtiPlayState, WidgetInstance
 from django.db.models import Q
@@ -261,9 +262,11 @@ class LTILaunchService:
         custom = launch.get(
             "https://purl.imsglobal.org/spec/lti/claim/custom", {}
         )
+        start = custom.get("start_time")
+        end = custom.get("end_time")
         return {
-            "start": custom.get("start_time"),
-            "end": custom.get("end_time"),
+            "start": start if ValidatorUtil.str_is_date(start) else None,
+            "end": end if ValidatorUtil.str_is_date(end) else None,
         }
 
     @staticmethod
@@ -272,9 +275,11 @@ class LTILaunchService:
         custom = launch.get(
             "https://purl.imsglobal.org/spec/lti/claim/custom", {}
         )
+        student_attempts = custom.get("student_attempts")
+        allowed_attempts = custom.get("allowed_attempts")
         return {
-            "student": custom.get("student_attempts"),
-            "allowed": custom.get("allowed_attempts"),
+            "student": int(student_attempts) if ValidatorUtil.str_is_int(student_attempts) else None,
+            "allowed": int(allowed_attempts) if ValidatorUtil.str_is_int(allowed_attempts) else None,
         }
 
     @staticmethod
@@ -322,5 +327,27 @@ class LTILaunchService:
         if play:
             launch = LtiPlayState.objects.filter(play_id=play.id).first()
             return launch
+        
+    @staticmethod
+    def get_availability_from_play_state(play_state):
+        return {
+            "start": play_state.assignment_start_at,
+            "end": play_state.assignment_end_at,
+        }
 
-        return None
+    @staticmethod
+    def get_attempts_from_play_state(play_state, user, instance):
+        new_attempts = LogPlay.objects.filter(
+            user=user,
+            instance=instance,
+            is_complete=True,
+            lti_play_state__lti_association_id=play_state.lti_association_id,
+            created_at__gte=play_state.play.created_at,
+        ).count()
+
+        student_attempts = play_state.student_attempts
+        allowed_attempts = play_state.allowed_attempts
+        return {
+            "student": int(student_attempts) + new_attempts if student_attempts is not None else None,
+            "allowed": int(allowed_attempts) if allowed_attempts is not None else None,
+        }
