@@ -21,8 +21,6 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from scoring.module_factory import ScoreModuleFactory
 
-logger = logging.getLogger(__name__)
-
 
 class ScoresView(APIView):
     http_method_names = ["get"]
@@ -79,10 +77,14 @@ class ScoresView(APIView):
             plays = LogPlay.objects.filter(
                 user=user, instance=instance, is_complete=True
             )
+            attempts = None
             if isinstance(request.auth, EmbeddedGrant):
-                plays = request.auth.plays().filter(is_complete=True)
+                grant = request.auth
+                plays = grant.plays().filter(is_complete=True)
+                attempts = LTILaunchService.get_attempts(grant.launch_data, grant.plays())
+                
 
-            return Response(score_history(plays, instance, user, context))
+            return Response(score_history(plays, instance, user, context, attempts)) 
 
 
 class ScoresDetailView(APIView):

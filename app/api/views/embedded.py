@@ -33,6 +33,7 @@ from rest_framework.exceptions import AuthenticationFailed, NotFound, Permission
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.views import APIView
+from datetime import datetime, timezone as datetime_timezone
 
 logger = logging.getLogger(__name__)
 
@@ -59,11 +60,11 @@ class EmbeddedPlayView(APIView):
             is_deleted=False,
         )
         grant = request.auth
-        if not instance.guest_access and not isinstance(grant, EmbeddedGrant):
-            raise AuthenticationFailed("Please relaunch this widget from your LMS.")
+        launch = grant.launch_data
         context_id = grant.context_id if grant else ""
-        availability = (LTILaunchService.get_availability(grant.launch_data) if grant else None)
-        attempts = LTILaunchService.get_attempts(grant.launch_data) if grant else None
+        availability = LTILaunchService.get_availability(launch)
+        attempts = LTILaunchService.get_attempts(launch, grant.plays())
+        
         validation = WidgetPlayValidationService.validate_widget_context(
             request,
             instance,
@@ -74,7 +75,7 @@ class EmbeddedPlayView(APIView):
             attempts=attempts,
         )
         logger.info(
-            "Embedded widget play validation: instance=%s availability=%s attempts=%s result=%s",
+            "\n\nEmbedded widget play validation: instance=%s availability=%s attempts=%s result=%s",
             instance.id,
             availability,
             attempts,
@@ -239,6 +240,7 @@ class EmbeddedScoresView(EmbeddedView):
     def get(self, request):
         plays = review_plays(request)
         grant = request.auth
+        instance = WidgetInstance.objects.get(pk=grant.instance_id)
         if grant.play_id or request.query_params.get("play_id"):
             play = get_object_or_404(
                 plays, pk=grant.play_id or request.query_params["play_id"]
@@ -256,12 +258,14 @@ class EmbeddedScoresView(EmbeddedView):
                     adminMode=PermService.is_superuser_or_elevated(request.user),
                 )
             return Response(data)
+        attempts = LTILaunchService.get_attempts(grant.launch_data, grant.plays())
         return Response(
             score_history(
                 plays,
-                WidgetInstance.objects.get(pk=grant.instance_id),
+                instance,
                 request.user,
                 grant.context_id,
+                attempts
             )
         )
 

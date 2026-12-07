@@ -165,7 +165,7 @@ class WidgetPlayView(
             attempts=attempts,
         )
         logger.info(
-            "Widget play validation: instance=%s availability=%s attempts=%s result=%s",
+            "\n\nWidget play validation: instance=%s availability=%s attempts=%s result=%s",
             instance.id,
             availability,
             attempts,

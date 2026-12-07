@@ -8,6 +8,7 @@ from core.models import LogPlay, Lti, LtiPlayState, WidgetInstance
 from django.db.models import Q
 from lti_tool.models import LtiDeployment, LtiLaunch, LtiRegistration
 from lti_tool.utils import get_launch_from_request
+from datetime import datetime, timezone as datetime_timezone
 
 # from pprint import pformat
 
@@ -270,16 +271,26 @@ class LTILaunchService:
         }
 
     @staticmethod
-    def get_attempts(launch):
+    def get_attempts(launch, plays=None):
         """Return Canvas attempt limit and the current student's used attempts."""
         custom = launch.get(
             "https://purl.imsglobal.org/spec/lti/claim/custom", {}
         )
-        student_attempts = custom.get("student_attempts")
-        allowed_attempts = custom.get("allowed_attempts")
+        student = int(custom.get("student_attempts")) if ValidatorUtil.str_is_int(custom.get("student_attempts")) else 0
+        allowed = int(custom.get("allowed_attempts")) if ValidatorUtil.str_is_int(custom.get("allowed_attempts")) else None
+
+        if student is not None and plays is not None:
+                launched_at = datetime.fromtimestamp(
+                    launch["iat"], tz=datetime_timezone.utc
+                )
+                student += plays.filter(
+                    is_complete=True,
+                    created_at__gte=launched_at,
+                ).count()
+
         return {
-            "student": int(student_attempts) if ValidatorUtil.str_is_int(student_attempts) else None,
-            "allowed": int(allowed_attempts) if ValidatorUtil.str_is_int(allowed_attempts) else None,
+            "student": student,
+            "allowed": allowed
         }
 
     @staticmethod

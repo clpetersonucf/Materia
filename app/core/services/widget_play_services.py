@@ -151,7 +151,7 @@ class WidgetPlayValidationService:
             else:
                 dates = []
                 for value in (availability.get("start"), availability.get("end")):
-                    value = parse_datetime(value)
+                    value = parse_datetime(value) if isinstance(value, str) else value
                     if value is not None and timezone.is_naive(value):
                         value = timezone.make_aware(value)
                     dates.append(value)
@@ -179,20 +179,22 @@ class WidgetPlayValidationService:
             "always_open": always_open,
         }
 
-    
     @staticmethod
-    def attempts_status(attempts, instance, user, context_id=""):
+    def attempts_left(attempts, instance, user, context_id=""):
         if not instance.is_attempt_deferred():
-            return instance.user_has_attempts(user, context_id)
+            return instance.attempts_left_for_user(user, context_id)
 
         if attempts is None or attempts["allowed"] in (None, -1) or attempts["student"] in (None, -1):
-            return True
+            return -1
 
         allowed = attempts["allowed"]
         used = attempts["student"]
-
-        # Embedded Play Again has no recovery play-state token; counting is deferred.
-        return allowed - used > 0
+        return allowed - used
+        
+    @staticmethod
+    def attempts_status(attempts, instance, user, context_id=""):
+        left = WidgetPlayValidationService.attempts_left(attempts, instance, user, context_id)
+        return left == -1 or left > 0
 
     @staticmethod
     def validate_widget_context(

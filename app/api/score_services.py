@@ -8,6 +8,7 @@ from lti.ags.services.ags import AGSService
 from lti.services.auth import LTIAuthService
 from rest_framework import status
 from scoring.module_factory import ScoreModuleFactory
+from core.services.widget_play_services import WidgetPlayValidationService
 
 
 def can_review_scores(user, instance, *, play=None, launch_data=None):
@@ -62,7 +63,7 @@ def score_report(play):
     return response
 
 
-def score_history(plays, instance, user, context):
+def score_history(plays, instance, user, context, attempts=None):
     semester = SemesterService.get_current_semester()
     return {
         "scores": [
@@ -76,7 +77,7 @@ def score_history(plays, instance, user, context):
             }
             for play in plays.order_by("-created_at")
         ],
-        "attemptsLeft": instance.attempts_left_for_user(user, context),
+        "attemptsLeft": WidgetPlayValidationService.attempts_left(attempts, instance, user, context),
     }
 
 
