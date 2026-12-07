@@ -214,6 +214,8 @@ const SupportSelectedInstance = ({inst, currentUser, onCopySuccess, embed = fals
 			openAt: u.open_at,
 			closeAt: u.close_at,
 			attempts: u.attempts,
+			deferAttempts: u.defer_attempts,
+			deferAvailability: u.defer_availability,
 			guestAccess: u.guest_access,
 			embeddedOnly: u.embedded_only,
 		}
@@ -457,6 +459,13 @@ const SupportSelectedInstance = ({inst, currentUser, onCopySuccess, embed = fals
 						</select>
 					</div>
 					<div>
+					<label htmlFor="defer-attempts"></label>
+					<input type="checkbox" id="defer-attempts" checked={!!updatedInst.defer_attempts} 
+						onChange={event => handleChange('defer_attempts', event.target.checked)}/>
+						Use allowed attempts from LMS assignment
+					</div>
+
+					<div>
 						<label>Available:</label>
 						<div className='radio'>
 							<input type='radio'
@@ -519,7 +528,14 @@ const SupportSelectedInstance = ({inst, currentUser, onCopySuccess, embed = fals
 							/>
 							<label htmlFor="never">Never</label>
 						</div>
+						<div>
+							<label htmlFor="defer-availability"></label>
+							<input type="checkbox" id="defer-availability" checked={!!updatedInst.defer_availability} 
+								onChange={event => handleChange('defer_availability', event.target.checked)}/>
+								Use availability from LMS assignment
+						</div>
 					</div>
+
 					<div>
 						<label>Embed URL:</label>
 						<a className='url'
