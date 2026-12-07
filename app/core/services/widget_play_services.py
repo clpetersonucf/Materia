@@ -134,28 +134,16 @@ class WidgetPlayValidationService:
 
     @staticmethod
     def availability_status(availability, instance):
-        if not instance.is_avail_deferred():
-            start = instance.open_at
-            end = instance.close_at
-        else:
-            if availability is None or availability.get("end") is None:
-                return {
-                    "is_open": True,
-                    "is_closed": False,
-                    "does_open": False,
-                    "does_close": False,
-                    "will_open": False,
-                    "will_close": False,
-                    "always_open": True,
-                }
-            else:
-                dates = []
-                for value in (availability.get("start"), availability.get("end")):
-                    value = parse_datetime(value) if isinstance(value, str) else value
-                    if value is not None and timezone.is_naive(value):
-                        value = timezone.make_aware(value)
-                    dates.append(value)
-                start, end = dates
+        start = instance.open_at
+        end = instance.close_at
+        if instance.is_avail_deferred() and availability:
+            dates = []
+            for value in (availability.get("start") or start, availability.get("end") or end):
+                value = parse_datetime(value) if isinstance(value, str) else value
+                if value is not None and timezone.is_naive(value):
+                    value = timezone.make_aware(value)
+                dates.append(value)
+            start, end = dates
 
         now = timezone.now()
 
@@ -181,15 +169,20 @@ class WidgetPlayValidationService:
 
     @staticmethod
     def attempts_left(attempts, instance, user, context_id=""):
-        if not instance.is_attempt_deferred():
+        if (
+            not instance.is_attempt_deferred()
+            or attempts is None
+            or attempts.get("allowed") is None
+            or attempts.get("student") in (None, -1)
+        ):
             return instance.attempts_left_for_user(user, context_id)
 
-        if attempts is None or attempts["allowed"] in (None, -1) or attempts["student"] in (None, -1):
+        if attempts["allowed"] == -1:
             return -1
 
         allowed = attempts["allowed"]
         used = attempts["student"]
-        return allowed - used
+        return max(0, allowed - used)
         
     @staticmethod
     def attempts_status(attempts, instance, user, context_id=""):
