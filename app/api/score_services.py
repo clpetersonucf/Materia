@@ -3,12 +3,12 @@ from core.message_exception import MsgNoPerm
 from core.models import LtiPlayState
 from core.services.perm_service import PermService
 from core.services.semester_service import SemesterService
+from core.services.widget_play_services import WidgetPlayValidationService
 from django.utils import timezone
 from lti.ags.services.ags import AGSService
 from lti.services.auth import LTIAuthService
 from rest_framework import status
 from scoring.module_factory import ScoreModuleFactory
-from core.services.widget_play_services import WidgetPlayValidationService
 
 
 def can_review_scores(user, instance, *, play=None, launch_data=None):
@@ -77,7 +77,9 @@ def score_history(plays, instance, user, context, attempts=None):
             }
             for play in plays.order_by("-created_at")
         ],
-        "attemptsLeft": WidgetPlayValidationService.attempts_left(attempts, instance, user, context),
+        "attemptsLeft": WidgetPlayValidationService.attempts_left(
+            attempts, instance, user, context
+        ),
     }
 
 

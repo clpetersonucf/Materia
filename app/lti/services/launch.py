@@ -1,14 +1,15 @@
 import logging
 import re
 import time
+from datetime import datetime
+from datetime import timezone as datetime_timezone
 
-from core.utils.validator_util import ValidatorUtil
 from core.message_exception import MsgNotFound
 from core.models import LogPlay, Lti, LtiPlayState, WidgetInstance
+from core.utils.validator_util import ValidatorUtil
 from django.db.models import Q
 from lti_tool.models import LtiDeployment, LtiLaunch, LtiRegistration
 from lti_tool.utils import get_launch_from_request
-from datetime import datetime, timezone as datetime_timezone
 
 # from pprint import pformat
 
@@ -260,9 +261,7 @@ class LTILaunchService:
     @staticmethod
     def get_availability(launch):
         """Return Canvas assignment availability values from the LTI custom claim."""
-        custom = launch.get(
-            "https://purl.imsglobal.org/spec/lti/claim/custom", {}
-        )
+        custom = launch.get("https://purl.imsglobal.org/spec/lti/claim/custom", {})
         start = custom.get("start_time")
         end = custom.get("end_time")
         return {
@@ -273,25 +272,28 @@ class LTILaunchService:
     @staticmethod
     def get_attempts(launch, plays=None):
         """Return Canvas attempt limit and the current student's used attempts."""
-        custom = launch.get(
-            "https://purl.imsglobal.org/spec/lti/claim/custom", {}
+        custom = launch.get("https://purl.imsglobal.org/spec/lti/claim/custom", {})
+        student = (
+            int(custom.get("student_attempts"))
+            if ValidatorUtil.str_is_int(custom.get("student_attempts"))
+            else 0
         )
-        student = int(custom.get("student_attempts")) if ValidatorUtil.str_is_int(custom.get("student_attempts")) else 0
-        allowed = int(custom.get("allowed_attempts")) if ValidatorUtil.str_is_int(custom.get("allowed_attempts")) else None
+        allowed = (
+            int(custom.get("allowed_attempts"))
+            if ValidatorUtil.str_is_int(custom.get("allowed_attempts"))
+            else None
+        )
 
         if student is not None and plays is not None:
-                launched_at = datetime.fromtimestamp(
-                    launch["iat"], tz=datetime_timezone.utc
-                )
-                student += plays.filter(
-                    is_complete=True,
-                    created_at__gte=launched_at,
-                ).count()
+            launched_at = datetime.fromtimestamp(
+                launch["iat"], tz=datetime_timezone.utc
+            )
+            student += plays.filter(
+                is_complete=True,
+                created_at__gte=launched_at,
+            ).count()
 
-        return {
-            "student": student,
-            "allowed": allowed
-        }
+        return {"student": student, "allowed": allowed}
 
     @staticmethod
     def get_context_title(launch):
@@ -338,7 +340,7 @@ class LTILaunchService:
         if play:
             launch = LtiPlayState.objects.filter(play_id=play.id).first()
             return launch
-        
+
     @staticmethod
     def get_availability_from_play_state(play_state):
         return {
@@ -359,6 +361,10 @@ class LTILaunchService:
         student_attempts = play_state.student_attempts
         allowed_attempts = play_state.allowed_attempts
         return {
-            "student": int(student_attempts) + new_attempts if student_attempts is not None else None,
+            "student": (
+                int(student_attempts) + new_attempts
+                if student_attempts is not None
+                else None
+            ),
             "allowed": int(allowed_attempts) if allowed_attempts is not None else None,
         }

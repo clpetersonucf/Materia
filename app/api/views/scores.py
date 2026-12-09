@@ -1,5 +1,3 @@
-import logging
-
 from api.authentication import EmbeddedGrant
 from api.score_services import can_review_scores, score_history, score_report
 from api.serializers import (
@@ -82,9 +80,7 @@ class ScoresView(APIView):
                 grant = request.auth
                 plays = grant.plays().filter(is_complete=True)
                 attempts = LTILaunchService.get_attempts(grant.launch_data, grant.plays())
-                
-
-            return Response(score_history(plays, instance, user, context, attempts)) 
+            return Response(score_history(plays, instance, user, context, attempts))
 
 
 class ScoresDetailView(APIView):

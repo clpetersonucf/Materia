@@ -354,7 +354,7 @@ class WidgetPreviewView(MateriaLoginMixin, MateriaWidgetPlayProcessor, TemplateV
 
     def process_context(self, validation):
         play_state = getattr(self.request, "_widget_play_state", {})
-        instance = play_state.get("instance")
+        instance: WidgetInstance = play_state.get("instance")
         is_embedded = play_state.get("is_embedded", False)
         return _create_player_context(
             validation,

@@ -13,8 +13,8 @@ from lti.exceptions import LTIAuthException
 from lti.services.auth import LTIAuthService
 from lti.services.launch import LTILaunchService
 from lti.utils import (
-    consume_post_message_initiation,
     consume_post_message_handoff,
+    consume_post_message_initiation,
     create_post_message_handoff,
     get_launch_from_request,
 )
@@ -204,9 +204,7 @@ class ApplicationLaunchView(LtiLaunchBaseView):
             return error_page(request, "error_launch_validation")
 
         # logs
-        custom = launch_data.get(
-            "https://purl.imsglobal.org/spec/lti/claim/custom", {}
-        )
+        custom = launch_data.get("https://purl.imsglobal.org/spec/lti/claim/custom", {})
         logger.info(
             "LTI availability/attempt substitutions received: %s",
             {
@@ -220,7 +218,7 @@ class ApplicationLaunchView(LtiLaunchBaseView):
                 )
             },
         )
-                
+
         return embedded_shell(
             request, instance.pk if purpose == "player" else None, token
         )

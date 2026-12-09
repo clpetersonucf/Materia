@@ -1,7 +1,6 @@
-import logging
 from urllib.parse import urlsplit
 
-from api.authentication import EmbeddedBearerAuthentication, EmbeddedGrant
+from api.authentication import EmbeddedBearerAuthentication
 from api.filters import visible_instances
 from api.score_services import (
     can_resubmit_score,
@@ -29,13 +28,10 @@ from lti_tool.models import LtiDeployment
 from pylti1p3.deep_link import DeepLink
 from pylti1p3.deep_link_resource import DeepLinkResource
 from rest_framework import serializers
-from rest_framework.exceptions import AuthenticationFailed, NotFound, PermissionDenied
-from rest_framework.response import Response
+from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
 from rest_framework.views import APIView
-from datetime import datetime, timezone as datetime_timezone
-
-logger = logging.getLogger(__name__)
 
 
 class EmbeddedPlayRequestSerializer(serializers.Serializer):
@@ -64,7 +60,7 @@ class EmbeddedPlayView(APIView):
         context_id = grant.context_id if grant else ""
         availability = LTILaunchService.get_availability(launch)
         attempts = LTILaunchService.get_attempts(launch, grant.plays())
-        
+
         validation = WidgetPlayValidationService.validate_widget_context(
             request,
             instance,
@@ -73,13 +69,6 @@ class EmbeddedPlayView(APIView):
             context_id=context_id,
             availability=availability,
             attempts=attempts,
-        )
-        logger.info(
-            "\n\nEmbedded widget play validation: instance=%s availability=%s attempts=%s result=%s",
-            instance.id,
-            availability,
-            attempts,
-            validation,
         )
         if validation != WidgetPlayValidationService.VALID:
             messages = {
@@ -260,13 +249,7 @@ class EmbeddedScoresView(EmbeddedView):
             return Response(data)
         attempts = LTILaunchService.get_attempts(grant.launch_data, grant.plays())
         return Response(
-            score_history(
-                plays,
-                instance,
-                request.user,
-                grant.context_id,
-                attempts
-            )
+            score_history(plays, instance, request.user, grant.context_id, attempts)
         )
 
 

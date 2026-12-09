@@ -557,7 +557,7 @@ class PlayLogUpdateSerializer(serializers.Serializer):
 
         except LogPlay.DoesNotExist:
             raise serializers.ValidationError(
-                f"Play ID {self.context["play_id"]} invalid."
+                f"Play ID {self.context['play_id']} invalid."
             )
 
 
@@ -571,7 +571,7 @@ class PlaySessionCreateSerializer(serializers.Serializer):
             instance = WidgetInstance.objects.get(pk=data["instanceId"])
         except WidgetInstance.DoesNotExist:
             raise serializers.ValidationError(
-                f"Instance ID {data["instanceId"]} invalid."
+                f"Instance ID {data['instanceId']} invalid."
             )
 
         if not instance.playable_by_current_user(self.context["request"].user):
@@ -781,7 +781,7 @@ class ScoreSummarySerializer(serializers.Serializer):
                     "students": data["students"],
                     "average": round(data["total"] / data["count"], 2),
                     "distribution": data["distribution"],
-                    "storage": storage_by_semester[f"{data["year"]}-{data["term"]}"],
+                    "storage": storage_by_semester[f"{data['year']}-{data['term']}"],
                 }
             )
 

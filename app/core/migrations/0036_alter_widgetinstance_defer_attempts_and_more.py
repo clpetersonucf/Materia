@@ -6,18 +6,18 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('core', '0035_add_widget_defer_availability-and-attempts'),
+        ("core", "0035_add_widget_defer_availability-and-attempts"),
     ]
 
     operations = [
         migrations.AlterField(
-            model_name='widgetinstance',
-            name='defer_attempts',
+            model_name="widgetinstance",
+            name="defer_attempts",
             field=models.BooleanField(default=False),
         ),
         migrations.AlterField(
-            model_name='widgetinstance',
-            name='defer_availability',
+            model_name="widgetinstance",
+            name="defer_availability",
             field=models.BooleanField(default=False),
         ),
     ]

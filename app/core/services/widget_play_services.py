@@ -138,7 +138,10 @@ class WidgetPlayValidationService:
         end = instance.close_at
         if instance.is_avail_deferred() and availability:
             dates = []
-            for value in (availability.get("start") or start, availability.get("end") or end):
+            for value in (
+                availability.get("start") or start,
+                availability.get("end") or end,
+            ):
                 value = parse_datetime(value) if isinstance(value, str) else value
                 if value is not None and timezone.is_naive(value):
                     value = timezone.make_aware(value)
@@ -183,10 +186,12 @@ class WidgetPlayValidationService:
         allowed = attempts["allowed"]
         used = attempts["student"]
         return max(0, allowed - used)
-        
+
     @staticmethod
     def attempts_status(attempts, instance, user, context_id=""):
-        left = WidgetPlayValidationService.attempts_left(attempts, instance, user, context_id)
+        left = WidgetPlayValidationService.attempts_left(
+            attempts, instance, user, context_id
+        )
         return left == -1 or left > 0
 
     @staticmethod
@@ -209,7 +214,9 @@ class WidgetPlayValidationService:
         if not instance.playable_by_current_user(request.user):
             return WidgetPlayValidationService.INVALID_NOT_PLAYABLE
 
-        instance_availability = WidgetPlayValidationService.availability_status(availability,instance)
+        instance_availability = WidgetPlayValidationService.availability_status(
+            availability, instance
+        )
         if not is_preview and not instance_availability["is_open"]:
             return WidgetPlayValidationService.INVALID_NOT_YET_OPEN
 
