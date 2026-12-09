@@ -80,6 +80,9 @@ class ApplicationLaunchView(LtiLaunchBaseView):
         except LtiException:
             logger.error("LTI: Launch validation failed", exc_info=True)
             return error_page(request, "error_launch_validation")
+        except Exception:
+            logger.error("LTI: Malformed or invalid POST to ltilaunch", exc_info=True)
+            return error_page(request, "error_launch_validation")
 
     def prepare_post_message_validation(self, request, storage_target):
         state = request.POST.get("state")

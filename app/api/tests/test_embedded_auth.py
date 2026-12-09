@@ -1,5 +1,6 @@
-from types import SimpleNamespace
 import time
+from datetime import timedelta
+from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 import jwt
@@ -8,9 +9,9 @@ from api.tests.base import MateriaTestCase
 from core.models import (
     Log,
     LogPlay,
-    LogStorage,
     Lti,
     LtiPlayState,
+    ObjectPermission,
     Widget,
     WidgetInstance,
     WidgetQset,
@@ -21,11 +22,13 @@ from django.contrib.sessions.middleware import SessionMiddleware
 from django.core.cache import cache
 from django.test import RequestFactory, SimpleTestCase, override_settings
 from django.urls import Resolver404, resolve
-from lti.views.launch import ApplicationLaunchView
+from django.utils import timezone
 from lti.exceptions import LTIAuthException
+from lti.services.launch import LTILaunchService
+from lti.views.launch import ApplicationLaunchView
 from lti_tool.models import Key, LtiDeployment, LtiRegistration
-from rest_framework.test import APIClient
 from rest_framework.exceptions import AuthenticationFailed, PermissionDenied
+from rest_framework.test import APIClient
 
 CLAIM = "https://purl.imsglobal.org/spec/lti/claim/"
 
@@ -309,7 +312,7 @@ class EmbeddedAuthTests(MateriaTestCase):
         self.assertFalse(LtiPlayState.objects.filter(play=play).exists())
         self.assertIsNone(response.data["userId"])
 
-    def test_guest_storage_is_anonymous_without_cookies_or_csrf(self):
+    def test_play_storage_is_unavailable_for_guest_users(self):
         response = self.start_play(self.guest)
         play_id = response.data["playId"]
         response = self.client.post(
@@ -320,8 +323,7 @@ class EmbeddedAuthTests(MateriaTestCase):
             },
             format="json",
         )
-        self.assertEqual(response.status_code, 200)
-        self.assertIsNone(LogStorage.objects.get(play_log_id=play_id).user_id)
+        self.assertEqual(response.status_code, 403)
 
     def test_lti_and_guest_logs_complete_and_scores_load_without_cookies(self):
         for instance in (self.instance, self.guest):
@@ -606,9 +608,9 @@ class EmbeddedAuthTests(MateriaTestCase):
             response = ApplicationLaunchView().get_embedded_launch_response(
                 request, self.launch
             )
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "error_lti_guest_mode")
-        self.assertNotContains(response, "EMBEDDED_ACCESS_TOKEN")
+        self.assertEqual(response.status_code, 400)
+        self.assertContains(response, text="error_lti_guest_mode", status_code=400)
+        self.assertNotContains(response, text="EMBEDDED_ACCESS_TOKEN", status_code=400)
         authenticate.assert_not_called()
 
     def use_grant(self, purpose, *, instance=None, play=None, data=None):
@@ -671,8 +673,9 @@ class EmbeddedAuthTests(MateriaTestCase):
         )
 
     def test_deep_link_lists_only_currently_visible_instances_and_paginates(self):
-        from django.utils import timezone
         from datetime import timedelta
+
+        from django.utils import timezone
 
         self.instance.permissions.create(user=self.user, permission="full")
         self.guest.permissions.create(
@@ -971,6 +974,31 @@ class EmbeddedAuthTests(MateriaTestCase):
                     )
         self.assertEqual(LogPlay.objects.count(), 1)
 
+    def test_instructor_visibility_reactivates_expired_context_permission(self):
+        permission = self.instance.permissions.create(
+            user=self.user,
+            permission=ObjectPermission.PERMISSION_VISIBLE,
+            context_id="course",
+            expires_at=timezone.now() - timedelta(days=1),
+        )
+
+        provisional = LTILaunchService.ensure_instructor_visibility(
+            self.user, self.instance, "course"
+        )
+
+        permission.refresh_from_db()
+        self.assertTrue(provisional)
+        self.assertIsNone(permission.expires_at)
+        self.assertTrue(
+            self.instance.viewable_by_current_user(self.user, context_id="course")
+        )
+        self.assertEqual(
+            self.instance.permissions.filter(
+                user=self.user, context_id="course"
+            ).count(),
+            1,
+        )
+
     def test_malformed_or_unrelated_launch_targets_do_not_issue_credentials(self):
         request = RequestFactory().post("/ltilaunch/")
         request.user = AnonymousUser()
@@ -993,8 +1021,12 @@ class EmbeddedAuthTests(MateriaTestCase):
                     response = ApplicationLaunchView().get_embedded_launch_response(
                         request, self.launch
                     )
-                self.assertContains(response, "error_unknown_assignment")
-                self.assertNotContains(response, "EMBEDDED_ACCESS_TOKEN")
+                self.assertContains(
+                    response, text="error_unknown_assignment", status_code=400
+                )
+                self.assertNotContains(
+                    response, text="EMBEDDED_ACCESS_TOKEN", status_code=400
+                )
                 issue.assert_not_called()
                 authenticate.assert_not_called()
         self.assertFalse(LogPlay.objects.exists())
@@ -1018,7 +1050,9 @@ class EmbeddedAuthTests(MateriaTestCase):
                 response = ApplicationLaunchView().get_embedded_launch_response(
                     request, self.launch
                 )
-            self.assertContains(response, "error_launch_validation")
+            self.assertContains(
+                response, text="error_launch_validation", status_code=400
+            )
             issue.assert_not_called()
 
     def test_guest_and_missing_score_targets_fail_before_provisioning(self):
@@ -1043,7 +1077,7 @@ class EmbeddedAuthTests(MateriaTestCase):
                     response = ApplicationLaunchView().get_embedded_launch_response(
                         request, self.launch
                     )
-                self.assertContains(response, error)
+                self.assertContains(response, text=error, status_code=400)
                 authenticate.assert_not_called()
                 issue.assert_not_called()
 
@@ -1066,7 +1100,9 @@ class EmbeddedAuthTests(MateriaTestCase):
                     response = ApplicationLaunchView().get_embedded_launch_response(
                         request, self.launch
                     )
-                self.assertContains(response, "error_unknown_user")
+                self.assertContains(
+                    response, text="error_unknown_user", status_code=400
+                )
                 authenticate.assert_called_once_with(
                     request, self.launch_data, use_session=False
                 )
@@ -1099,7 +1135,7 @@ class EmbeddedAuthTests(MateriaTestCase):
             response = ApplicationLaunchView().get_embedded_launch_response(
                 request, self.launch
             )
-        self.assertContains(response, "error_launch_validation")
+        self.assertContains(response, text="error_launch_validation", status_code=400)
         authenticate.assert_called_once_with(request, data, use_session=False)
         review.assert_called_once_with(
             self.user, self.instance, play=play, launch_data=data
@@ -1142,7 +1178,7 @@ class EmbeddedAuthTests(MateriaTestCase):
             response = ApplicationLaunchView().get_embedded_launch_response(
                 request, self.launch
             )
-        self.assertContains(response, "error_launch_validation")
+        self.assertContains(response, text="error_launch_validation", status_code=400)
         self.assertEqual(
             [call[0] for call in calls.mock_calls],
             ["authenticate", "visibility", "register", "issue"],
