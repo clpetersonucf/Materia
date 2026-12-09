@@ -1,6 +1,6 @@
 from urllib.parse import urlsplit
 
-from api.authentication import EmbeddedBearerAuthentication, EmbeddedGrant
+from api.authentication import EmbeddedBearerAuthentication
 from api.filters import visible_instances
 from api.score_services import (
     can_resubmit_score,
@@ -23,13 +23,14 @@ from django.shortcuts import get_object_or_404
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
 from lti.services.auth import LTIAuthService
+from lti.services.launch import LTILaunchService
 from lti_tool.models import LtiDeployment
 from pylti1p3.deep_link import DeepLink
 from pylti1p3.deep_link_resource import DeepLinkResource
 from rest_framework import serializers
-from rest_framework.exceptions import AuthenticationFailed, NotFound, PermissionDenied
-from rest_framework.response import Response
+from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
 from rest_framework.views import APIView
 
 
@@ -55,15 +56,19 @@ class EmbeddedPlayView(APIView):
             is_deleted=False,
         )
         grant = request.auth
-        if not instance.guest_access and not isinstance(grant, EmbeddedGrant):
-            raise AuthenticationFailed("Please relaunch this widget from your LMS.")
+        launch = grant.launch_data
         context_id = grant.context_id if grant else ""
+        availability = LTILaunchService.get_availability(launch)
+        attempts = LTILaunchService.get_attempts(launch, grant.plays())
+
         validation = WidgetPlayValidationService.validate_widget_context(
             request,
             instance,
             has_guest_access=instance.guest_access,
             is_embedded=True,
             context_id=context_id,
+            availability=availability,
+            attempts=attempts,
         )
         if validation != WidgetPlayValidationService.VALID:
             messages = {
@@ -224,6 +229,7 @@ class EmbeddedScoresView(EmbeddedView):
     def get(self, request):
         plays = review_plays(request)
         grant = request.auth
+        instance = get_object_or_404(WidgetInstance, pk=grant.instance_id)
         if grant.play_id or request.query_params.get("play_id"):
             play = get_object_or_404(
                 plays, pk=grant.play_id or request.query_params["play_id"]
@@ -241,13 +247,9 @@ class EmbeddedScoresView(EmbeddedView):
                     adminMode=PermService.is_superuser_or_elevated(request.user),
                 )
             return Response(data)
+        attempts = LTILaunchService.get_attempts(grant.launch_data, grant.plays())
         return Response(
-            score_history(
-                plays,
-                WidgetInstance.objects.get(pk=grant.instance_id),
-                request.user,
-                grant.context_id,
-            )
+            score_history(plays, instance, request.user, grant.context_id, attempts)
         )
 
 

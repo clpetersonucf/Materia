@@ -87,17 +87,17 @@ const UserAdminInstanceAvailable = ({instance, index, onCopySuccess, currentUser
 					</div>
 					<div>
 						<span>
-							<label>Open Time:</label> { !instance.open_at ? 'Forever' : `${new Date(instance.open_at).toLocaleString()}` }
+							<label>Open Time:</label> { instance.defer_availability ? 'From LMS assignment' : !instance.open_at ? 'Forever' : `${new Date(instance.open_at).toLocaleString()}` }
 						</span>
 					</div>
 					<div>
 						<span>
-							<label>Close Time:</label> { !instance.close_at ? 'Never' : `${new Date(instance.close_at).toLocaleString()}` }
+							<label>Close Time:</label> { instance.defer_availability ? 'From LMS assignment' : !instance.close_at ? 'Never' : `${new Date(instance.close_at).toLocaleString()}` }
 						</span>
 					</div>
 					<div>
 						<span>
-							<label>Attempts Allowed:</label> { instance.attempts < 0 ? 'Unlimited' : instance.attempts }
+							<label>Attempts Allowed:</label> { instance.defer_attempts ? 'From LMS assignment' : instance.attempts < 0 ? 'Unlimited' : instance.attempts }
 						</span>
 					</div>
 					<div>

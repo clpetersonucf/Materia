@@ -3,6 +3,7 @@ from core.message_exception import MsgNoPerm
 from core.models import LtiPlayState
 from core.services.perm_service import PermService
 from core.services.semester_service import SemesterService
+from core.services.widget_play_services import WidgetPlayValidationService
 from django.utils import timezone
 from lti.ags.services.ags import AGSService
 from lti.services.auth import LTIAuthService
@@ -62,7 +63,7 @@ def score_report(play):
     return response
 
 
-def score_history(plays, instance, user, context):
+def score_history(plays, instance, user, context, attempts=None):
     semester = SemesterService.get_current_semester()
     return {
         "scores": [
@@ -76,7 +77,9 @@ def score_history(plays, instance, user, context):
             }
             for play in plays.order_by("-created_at")
         ],
-        "attemptsLeft": instance.attempts_left_for_user(user, context),
+        "attemptsLeft": WidgetPlayValidationService.attempts_left(
+            attempts, instance, user, context
+        ),
     }
 
 

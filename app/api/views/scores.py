@@ -1,5 +1,3 @@
-import logging
-
 from api.authentication import EmbeddedGrant
 from api.score_services import can_review_scores, score_history, score_report
 from api.serializers import (
@@ -20,8 +18,6 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from scoring.module_factory import ScoreModuleFactory
-
-logger = logging.getLogger(__name__)
 
 
 class ScoresView(APIView):
@@ -79,10 +75,14 @@ class ScoresView(APIView):
             plays = LogPlay.objects.filter(
                 user=user, instance=instance, is_complete=True
             )
+            attempts = None
             if isinstance(request.auth, EmbeddedGrant):
-                plays = request.auth.plays().filter(is_complete=True)
-
-            return Response(score_history(plays, instance, user, context))
+                grant = request.auth
+                plays = grant.plays().filter(is_complete=True)
+                attempts = LTILaunchService.get_attempts(
+                    grant.launch_data, grant.plays()
+                )
+            return Response(score_history(plays, instance, user, context, attempts))
 
 
 class ScoresDetailView(APIView):

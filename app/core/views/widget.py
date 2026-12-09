@@ -120,12 +120,18 @@ class WidgetPlayView(
 
     def get_validation(self, request, instance):
         context_id = ""
+        availability = None
+        attempts = None
+        play_state = None
 
         if LTILaunchService.is_initial_launch(request):
             try:
                 launch = LTILaunchService.get_launch_data_from_request(request)
                 if launch is not None:
                     context_id = LTILaunchService.get_context_id(launch)
+                    availability = LTILaunchService.get_availability(launch)
+                    attempts = LTILaunchService.get_attempts(launch)
+
             except LtiException:
                 # Note that this exception is unlikely to occur here: failed launch recovery should be captured
                 # in on_lti_launch_success below, since that mixin method is fired first.
@@ -134,11 +140,13 @@ class WidgetPlayView(
                 )
 
         elif LTILaunchService.is_recovery_launch(request):
-            play = LogPlay.objects.filter(pk=request.GET.get("token")).first()
-            if play:
-                context_id = play.context_id
-            else:
+            play_id = request.GET.get("token")
+            play_state = LTILaunchService.get_launch_from_play(play_id) if play_id else None
+            if (play_state is None):
                 raise LtiException("Invalid token for context id recovery")
+            context_id = play_state.play.context_id
+            availability = play_state.get_availability()
+            attempts = play_state.get_attempts()
 
         # Check if this instance is a guest/demo instance
         has_guest_access = instance.guest_access
@@ -151,6 +159,15 @@ class WidgetPlayView(
             is_preview=False,
             is_embedded=is_embedded,
             context_id=context_id,
+            availability=availability,
+            attempts=attempts,
+        )
+        logger.info(
+            "\n\nWidget play validation: instance=%s availability=%s attempts=%s result=%s",
+            instance.id,
+            availability,
+            attempts,
+            validation,
         )
 
         return validation
@@ -335,7 +352,7 @@ class WidgetPreviewView(MateriaLoginMixin, MateriaWidgetPlayProcessor, TemplateV
 
     def process_context(self, validation):
         play_state = getattr(self.request, "_widget_play_state", {})
-        instance = play_state.get("instance")
+        instance: WidgetInstance = play_state.get("instance")
         is_embedded = play_state.get("is_embedded", False)
         return _create_player_context(
             validation,
@@ -507,7 +524,15 @@ def _create_player_context(
 
     login_messages = []
     if validation == WidgetPlayValidationService.INVALID_NOT_YET_OPEN:
-        login_messages = _generate_widget_login_messages(request.user, instance)
+        if instance.is_avail_deferred():
+            login_messages = {
+                "summary": "Assignment unavailable",
+                "desc": "This assignment is not currently available.",
+                "start": None,
+                "end": None,
+            }
+        else:
+            login_messages = _generate_widget_login_messages(request.user, instance)
         return _create_widget_not_open_page(
             instance, request, login_messages, is_embedded
         )

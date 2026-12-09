@@ -205,6 +205,7 @@ class ApplicationLaunchView(LtiLaunchBaseView):
                 "LTI: unable to store embedded authentication grant", exc_info=True
             )
             return error_page(request, "error_launch_validation")
+
         return embedded_shell(
             request, instance.pk if purpose == "player" else None, token
         )

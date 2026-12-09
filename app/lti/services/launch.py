@@ -1,14 +1,17 @@
 import logging
 import re
 import time
+from datetime import datetime
+from datetime import timezone as datetime_timezone
 
 from core.message_exception import MsgNotFound
 from core.models import LogPlay, Lti, LtiPlayState, WidgetInstance
+from core.utils.validator_util import ValidatorUtil
+from django.db.models import Q
 from lti_tool.models import LtiDeployment, LtiLaunch, LtiRegistration
 from lti_tool.utils import get_launch_from_request
 
 # from pprint import pformat
-
 
 logger = logging.getLogger(__name__)
 
@@ -254,6 +257,43 @@ class LTILaunchService:
         return context_claim.get("id")
 
     @staticmethod
+    def get_availability(launch):
+        """Return Canvas assignment availability values from the LTI custom claim."""
+        custom = launch.get("https://purl.imsglobal.org/spec/lti/claim/custom", {})
+        start = custom.get("start_time")
+        end = custom.get("end_time")
+        return {
+            "start": start if ValidatorUtil.str_is_date(start) else None,
+            "end": end if ValidatorUtil.str_is_date(end) else None,
+        }
+
+    @staticmethod
+    def get_attempts(launch, plays=None):
+        """Return Canvas attempt limit and the current student's used attempts."""
+        custom = launch.get("https://purl.imsglobal.org/spec/lti/claim/custom", {})
+        student = (
+            int(custom.get("student_attempts"))
+            if ValidatorUtil.str_is_int(custom.get("student_attempts"))
+            else 0
+        )
+        allowed = (
+            int(custom.get("allowed_attempts"))
+            if ValidatorUtil.str_is_int(custom.get("allowed_attempts"))
+            else None
+        )
+
+        if student is not None and plays is not None:
+            launched_at = datetime.fromtimestamp(
+                launch["iat"], tz=datetime_timezone.utc
+            )
+            student += plays.filter(
+                is_complete=True,
+                created_at__gte=launched_at,
+            ).count()
+
+        return {"student": student, "allowed": allowed}
+
+    @staticmethod
     def get_context_title(launch):
         context_claim = launch.get("https://purl.imsglobal.org/spec/lti/claim/context")
         return context_claim.get("title", "Untitled Context")
@@ -290,13 +330,11 @@ class LTILaunchService:
             return launch_data
 
     @staticmethod
-    def get_launch_from_play(play_id: str) -> LtiPlayState:
+    def get_launch_from_play(play_id: str) -> LtiPlayState | None:
         """
         Returns the associated LtiPlayState model instance for a given play ID.
         """
         play = LogPlay.objects.filter(pk=play_id).first()
         if play:
-            launch = LtiPlayState.objects.filter(play_id=play.id).first()
-            return launch
-
+            return LtiPlayState.objects.filter(play_id=play.id).first()
         return None
