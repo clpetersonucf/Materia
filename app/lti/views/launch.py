@@ -203,22 +203,6 @@ class ApplicationLaunchView(LtiLaunchBaseView):
             )
             return error_page(request, "error_launch_validation")
 
-        # logs
-        custom = launch_data.get("https://purl.imsglobal.org/spec/lti/claim/custom", {})
-        logger.info(
-            "LTI availability/attempt substitutions received: %s",
-            {
-                key: custom.get(key)
-                for key in (
-                    "course_canvas_account_id",
-                    "start_time",
-                    "end_time",
-                    "student_attempts",
-                    "allowed_attempts",
-                )
-            },
-        )
-
         return embedded_shell(
             request, instance.pk if purpose == "player" else None, token
         )

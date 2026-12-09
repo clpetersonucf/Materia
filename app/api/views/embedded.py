@@ -229,7 +229,7 @@ class EmbeddedScoresView(EmbeddedView):
     def get(self, request):
         plays = review_plays(request)
         grant = request.auth
-        instance = WidgetInstance.objects.get(pk=grant.instance_id)
+        instance = get_object_or_404(WidgetInstance, pk=grant.instance_id)
         if grant.play_id or request.query_params.get("play_id"):
             play = get_object_or_404(
                 plays, pk=grant.play_id or request.query_params["play_id"]

@@ -639,6 +639,32 @@ class LtiPlayState(models.Model):
     last_submitted = models.DateTimeField(default=None, null=True)
     score_submitted = models.FloatField(null=True)
 
+    def get_availability(self):
+        return {
+            "start": self.assignment_start_at,
+            "end": self.assignment_end_at,
+        }
+
+    def get_attempts(self):
+        new_attempts = LogPlay.objects.filter(
+            user=self.play.user,
+            instance=self.play.instance,
+            is_complete=True,
+            lti_play_state__lti_association_id=self.lti_association_id,
+            created_at__gte=self.play.created_at,
+        ).count()
+
+        student_attempts = self.student_attempts
+        allowed_attempts = self.allowed_attempts
+        return {
+            "student": (
+                int(student_attempts) + new_attempts
+                if student_attempts is not None
+                else None
+            ),
+            "allowed": int(allowed_attempts) if allowed_attempts is not None else None,
+        }
+
 
 # this sucks
 # consider redoing the whole 'associate assets with questions that use them' process

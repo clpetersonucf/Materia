@@ -145,10 +145,8 @@ class WidgetPlayView(
             if (play_state is None):
                 raise LtiException("Invalid token for context id recovery")
             context_id = play_state.play.context_id
-            availability = LTILaunchService.get_availability_from_play_state(play_state)
-            attempts = LTILaunchService.get_attempts_from_play_state(
-                play_state, request.user, instance
-            )
+            availability = play_state.get_availability()
+            attempts = play_state.get_attempts()
 
         # Check if this instance is a guest/demo instance
         has_guest_access = instance.guest_access

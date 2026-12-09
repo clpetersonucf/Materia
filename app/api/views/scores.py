@@ -79,7 +79,9 @@ class ScoresView(APIView):
             if isinstance(request.auth, EmbeddedGrant):
                 grant = request.auth
                 plays = grant.plays().filter(is_complete=True)
-                attempts = LTILaunchService.get_attempts(grant.launch_data, grant.plays())
+                attempts = LTILaunchService.get_attempts(
+                    grant.launch_data, grant.plays()
+                )
             return Response(score_history(plays, instance, user, context, attempts))
 
 

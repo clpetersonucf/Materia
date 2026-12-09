@@ -332,39 +332,11 @@ class LTILaunchService:
             return launch_data
 
     @staticmethod
-    def get_launch_from_play(play_id: str) -> LtiPlayState:
+    def get_launch_from_play(play_id: str) -> LtiPlayState | None:
         """
         Returns the associated LtiPlayState model instance for a given play ID.
         """
         play = LogPlay.objects.filter(pk=play_id).first()
         if play:
-            launch = LtiPlayState.objects.filter(play_id=play.id).first()
-            return launch
-
-    @staticmethod
-    def get_availability_from_play_state(play_state):
-        return {
-            "start": play_state.assignment_start_at,
-            "end": play_state.assignment_end_at,
-        }
-
-    @staticmethod
-    def get_attempts_from_play_state(play_state, user, instance):
-        new_attempts = LogPlay.objects.filter(
-            user=user,
-            instance=instance,
-            is_complete=True,
-            lti_play_state__lti_association_id=play_state.lti_association_id,
-            created_at__gte=play_state.play.created_at,
-        ).count()
-
-        student_attempts = play_state.student_attempts
-        allowed_attempts = play_state.allowed_attempts
-        return {
-            "student": (
-                int(student_attempts) + new_attempts
-                if student_attempts is not None
-                else None
-            ),
-            "allowed": int(allowed_attempts) if allowed_attempts is not None else None,
-        }
+            return LtiPlayState.objects.filter(play_id=play.id).first()
+        return None
