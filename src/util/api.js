@@ -119,9 +119,8 @@ export const apiGetWidgetInstance = (instId, getDeleted=false) => {
 }
 
 /**
-
  * Returns any widget instances embedded in the course,
-	by reading the launch from grant.
+	by reading the course launch from grant.
  * @returns {Promise<any>} - Parsed response data.
  */
 export const apiGetCourseWidgets = () => {
