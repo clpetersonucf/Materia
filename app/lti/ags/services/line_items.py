@@ -1,7 +1,5 @@
-from django.conf import settings
 from lti.ags.request import AGSRequest
 
-#domain = settings.LTI_PLATFORM_DOMAIN
 
 class AGSLineItemService:
     """
@@ -12,7 +10,7 @@ class AGSLineItemService:
 
     @staticmethod
     def get_line_items_from_launch(launch):
-        
+
         ags_claim = launch.get("https://purl.imsglobal.org/spec/lti-ags/claim/endpoint")
         if ags_claim:
             line_items = ags_claim.get("lineitems")

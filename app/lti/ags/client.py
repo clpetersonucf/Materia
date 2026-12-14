@@ -1,10 +1,7 @@
 import logging
 from datetime import datetime
 
-from core.models import LtiPlayState
-from lti.services.launch import LTILaunchService
-
-from .exceptions import AGSClaimNotDefined, AGSNoLineItem, AGSNoPlayState
+from .exceptions import AGSNoLineItem, AGSNoPlayState
 from .oauth import AGSOauth
 from .request import AGSRequest
 from .score_builder import AGSScoreBuilder
@@ -86,5 +83,5 @@ class AGSClient:
         request = AGSRequest(self.access_token)
 
         fetch = request.get(line_items)
-        
+
         return fetch
