@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { waitForWindow } from '../../util/wait-for-window'
+import { handleRequest } from '../../util/api'
 
 
 const PostLogin = ({ embeddedContext=null }) => {
@@ -12,7 +13,7 @@ const PostLogin = ({ embeddedContext=null }) => {
 			setIsAuthor(window.IS_AUTHOR)
 		})
 	}, [])
-
+	
 	const instructor_page = (
 		<>
 			<header className="header-for-instructors">

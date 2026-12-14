@@ -59,6 +59,7 @@ urlpatterns = [
         name="embedded-score-resubmit",
     ),
     path("embedded/play/", EmbeddedPlayView.as_view(), name="embedded-play"),
+    path('embedded/widgets/', LtiWidgetInstancesInCourseView.as_view(), name="embedded-widgets"),
     path("", include(router.urls)),
     # Community Library
     path("community-library/", community_library.CommunityLibraryListView.as_view()),
@@ -106,5 +107,4 @@ urlpatterns = [
     # AI generation
     path("generate/qset/", generation.GenerateQsetView.as_view()),
     path("generate/from_prompt/", generation.GenerateFromPromptView.as_view()),
-    path("lti/<slug:context_id>/instances/", LtiWidgetInstancesInCourseView.as_view()),
 ]

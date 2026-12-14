@@ -81,6 +81,7 @@ class Rule:
 PLAYER = frozenset({"player"})
 SCORES = frozenset({"scores"})
 DEEP_LINK = frozenset({"deep-link"})
+COURSE_NAV = frozenset({"course-navigation"})
 ALL_PURPOSES = (
     PLAYER | SCORES | DEEP_LINK | {"course-navigation", "instructor-resource"}
 )
@@ -93,6 +94,7 @@ EMBEDDED_RULES = {
     ("embedded-deep-link-selection", "POST"): Rule(DEEP_LINK, launch_scope),
     ("embedded-scores", "GET"): Rule(SCORES, launch_scope),
     ("embedded-score-resubmit", "POST"): Rule(SCORES, launch_scope),
+    ("embedded-widgets", "GET"): Rule(COURSE_NAV, launch_scope),
     ("instances-detail", "GET"): Rule(PLAYER | SCORES, bound_instance),
     ("instances-performance", "GET"): Rule(PLAYER | SCORES, bound_instance),
     ("instances-question-sets", "GET"): Rule(PLAYER, bound_instance),

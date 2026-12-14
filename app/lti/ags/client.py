@@ -21,14 +21,7 @@ class AGSClient:
     Exposes score builder for Scores service as well as certain Line Items operations
     """
 
-    def __init__(self, play_state=None, *, registration=None):
-
-        if play_state:
-            registration = LTILaunchService.get_registration(play_state)
-        
-        if registration is None:
-            raise ValueError("No LTI registration for this play state")
-
+    def __init__(self, registration, play_state=None):
         self.play_state = play_state
         self.registration = registration
         self._oauth = AGSOauth(registration)

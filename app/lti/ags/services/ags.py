@@ -1,5 +1,6 @@
 import logging
 
+from lti.services.launch import LTILaunchService
 from core.models import LogPlay, LtiPlayState
 from django.conf import settings
 from django.db.models import Max
@@ -50,7 +51,8 @@ class AGSService:
         )
 
         try:
-            ags = AGSClient(play_state)
+            registration = LTILaunchService.get_registration(play_state)
+            ags = AGSClient(registration, play_state)
             (
                 ags.score_builder()
                 .score_given(max_score)

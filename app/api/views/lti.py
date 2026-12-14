@@ -1,89 +1,80 @@
 import logging
 
 # from api.serializers import LtiSerializer, WidgetInstanceSerializer
-from core.message_exception import MsgFailure
+from core.message_exception import MsgFailure, MsgNotFound, MsgNoPerm
 
-# from lti.services.launch import LTILaunchService
-# from rest_framework.response import Response
-from rest_framework.views import APIView
+from lti.services.auth import LTIAuthService
 
-# from core.models import WidgetInstance
-# from lti.ags.client import AGSClient
+from rest_framework.response import Response
+from api.views.embedded import EmbeddedView
+
+from core.models import WidgetInstance
+from lti_tool.models import LtiDeployment
+from lti.ags.client import AGSClient
+from api.serializers import LtiSerializer, WidgetInstanceSerializer
+
 
 
 logger = logging.getLogger(__name__)
 
 
-class LtiWidgetInstancesInCourseView(APIView):
-    def get(self, request, context_id):
-        raise MsgFailure(msg="This endpoint is not available.")
+class LtiWidgetInstancesInCourseView(EmbeddedView):
+    def get(self, request):
 
-    # def get(self, request, context_id):
+        grant = request.auth
+        if grant.purpose != "course-navigation" or not LTIAuthService.is_user_course_author(grant.launch_data):
+            raise MsgNoPerm()
 
-    #     if not context_id:
-    #         return MsgNotFound(msg="No context ID provided")
+        context_id = grant.context_id
+        
+        if not context_id:
+            raise MsgNotFound(msg="No context ID provided")
 
-    #     # launch = LTILaunchService.get_session_launch(request, context_id)
-    #     # @TODO: re-implement this feature
-    #     launch = None
-    #     if launch is None:
-    #         return MsgNotFound(msg="Could not recover launch data")
+        deployment = LtiDeployment.objects.select_related("registration").get(pk=grant.deployment_id)
+        
+        if grant.launch_data is None:
+            raise MsgNotFound(msg="Could not recover launch data")
 
-    #     try:
-    #         ags = AGSClient(launch)
-    #         # grab line items for the given course context
-    #         line_items = ags.line_items()
+        try:
+            ags =  AGSClient(registration=deployment.registration)
+            # grab line items for the given course context
+            line_items = ags.line_items(grant.launch_data)
+        except Exception:
+            raise MsgFailure(msg="Could not retrieve course line items")
 
-    #         if line_items and isinstance(line_items, list):
+        if not isinstance(line_items, list):
+            raise MsgFailure(msg="Could not retrieve course line items")
 
-    #             # create a flat list of resource link ids from the list of line items
-    #             resource_link_ids = [
-    #                 item.get("resourceLinkId")
-    #                 for item in line_items
-    #                 if item.get("resourceLinkId")
-    #             ]
+        # create a dict of resource link ids from the list of line items
+        resource_link_ids = {
+            item["resourceLinkId"]: item.get("label")
+            for item in line_items
+            if item.get("resourceLinkId")
+        }
 
-    #             # get instance list via the LTI model relation
-    #             instances = (
-    #                 WidgetInstance.objects.filter(
-    #                     lti_embeds__resource_link__in=resource_link_ids
-    #                 )
-    #                 .prefetch_related("lti_embeds")
-    #                 .distinct()
-    #             )
+        # get instance list via the LTI model relation
+        instances = WidgetInstance.objects.filter(
+                lti_embeds__context_id=context_id,
+                lti_embeds__resource_link__in=resource_link_ids,
+            ).distinct()
 
-    #             serialized = WidgetInstanceSerializer(instances, many=True)
-    #             serialized_data = serialized.data
+        data = []
 
-    #             for i, instance in enumerate(instances):
-    #                 # there are potentially multiple lti embeds per instance
-    #                 lti_embeds = instance.lti_embeds.all()
-    #                 if lti_embeds:
-    #                     serialized_lti = LtiSerializer(lti_embeds, many=True).data
-    #                     for lti_data in serialized_lti:
+        for instance in instances:
+            # there are potentially multiple lti embeds per instance. 
+            # resolve if we should only return instances or embeds too
+            embeds = getattr(instance, "lti_embeds").filter(
+                context_id=context_id,
+                resource_link__in=resource_link_ids.keys()
+            )
+            item = WidgetInstanceSerializer(instance).data
+            item["lti_data"] = [
+                {
+                    **LtiSerializer(embed).data,
+                    "lti_resource_name": resource_link_ids[embed.resource_link]
+                }
+                for embed in embeds
+            ]
+            data.append(item)
 
-    #                         resource_link = lti_data.get("resource_link")
-    #                         matching_line_item = next(
-    #                             (
-    #                                 item
-    #                                 for item in line_items
-    #                                 if item.get("resourceLinkId") == resource_link
-    #                             ),
-    #                             None,
-    #                         )
-
-    #                         if matching_line_item:
-    #                             lti_data["lti_resource_name"] = matching_line_item.get(
-    #                                 "label"
-    #                             )
-
-    #                     serialized_data[i]["lti_data"] = serialized_lti
-    #                 else:
-    #                     serialized_data[i]["lti_data"] = []
-
-    #         return Response(serialized_data)
-
-    #     except Exception as e:
-    #         return MsgFailure(
-    #             msg=f"Failed to generate instance list for this course context: {str(e)}"
-    #         )
+        return Response(data)

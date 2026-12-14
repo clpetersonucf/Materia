@@ -314,3 +314,6 @@ class ApplicationLaunchView(LtiLaunchBaseView):
 
     def handle_data_privacy_launch(self, request, lti_launch):
         return None  # Optional.
+
+    def get_widgets_from_line_items(line_items):
+        resource_link_ids = {}

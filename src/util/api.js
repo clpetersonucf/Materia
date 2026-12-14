@@ -119,15 +119,14 @@ export const apiGetWidgetInstance = (instId, getDeleted=false) => {
 }
 
 /**
- * @todo Currently not implemented - leaving here commented out to revisit later.
- * Takes an LMS context id, and returns any widget instances with LTI associations
- *  attached to that context.
- * @param {string} contextId - The ID of the LMS context in which widgets may be embedded.
+
+ * Returns any widget instances embedded in the course,
+	by reading the launch from grant.
  * @returns {Promise<any>} - Parsed response data.
  */
-// export const apiGetInstancesFromContext = contextId => {
-// 	return handleRequest(methods.GET, `/api/lti/${contextId}/instances/`)
-// }
+export const apiGetCourseWidgets = () => {
+    return handleRequest(methods.GET, '/api/embedded/widgets/')
+}
 
 /**
  * Takes a list of widget IDs and a lookup type, and returns a corresponding list of widget objects.
