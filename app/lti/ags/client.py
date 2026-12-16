@@ -5,7 +5,7 @@ from .exceptions import AGSNoLineItem, AGSNoPlayState
 from .oauth import AGSOauth
 from .request import AGSRequest
 from .score_builder import AGSScoreBuilder
-from .services.line_items import AGSLineItemService
+from .util import AGSUtil
 
 logger = logging.getLogger(__name__)
 
@@ -78,10 +78,7 @@ class AGSClient:
         return fetch
 
     def line_items(self, launch_data):
-        line_items = AGSLineItemService.get_line_items_from_launch(launch_data)
-
+        line_items = AGSUtil.list_line_items_from_launch(launch_data)
         request = AGSRequest(self.access_token)
-
         fetch = request.get(line_items)
-
         return fetch
