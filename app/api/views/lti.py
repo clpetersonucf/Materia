@@ -18,10 +18,7 @@ class LtiWidgetInstancesInCourseView(EmbeddedView):
     def get(self, request):
 
         grant = request.auth
-        if (
-            grant.purpose != "course-navigation"
-            or not LTIAuthService.is_user_course_author(grant.launch_data)
-        ):
+        if not LTIAuthService.is_user_course_author(grant.launch_data):
             raise MsgNoPerm()
 
         context_id = grant.context_id

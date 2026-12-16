@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { waitForWindow } from '../../util/wait-for-window'
+import { apiGetCourseWidgets } from '../../util/api'
 
 
 const PostLogin = ({ embeddedContext=null }) => {
@@ -12,6 +13,13 @@ const PostLogin = ({ embeddedContext=null }) => {
 			setIsAuthor(window.IS_AUTHOR)
 		})
 	}, [])
+	useEffect(() => {
+		if (!embeddedContext?.isAuthor) return
+
+		apiGetCourseWidgets()
+			.then(widgets => console.log(widgets))
+			.catch(error => console.error(error))
+	}, [embeddedContext])
 
 	const instructor_page = (
 		<>
