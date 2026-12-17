@@ -1,9 +1,7 @@
 import logging
 
-from api.serializers import LtiSerializer, WidgetInstanceSerializer
+from api.serializers import WidgetInstanceSerializer
 from api.views.embedded import EmbeddedView
-
-# from api.serializers import LtiSerializer, WidgetInstanceSerializer
 from core.message_exception import MsgFailure, MsgNoPerm, MsgNotFound
 from core.models import WidgetInstance
 from lti.ags.client import AGSClient
@@ -64,11 +62,20 @@ class LtiWidgetInstancesInCourseView(EmbeddedView):
             embeds = getattr(instance, "lti_embeds").filter(
                 context_id=context_id, resource_link__in=resource_link_ids.keys()
             )
-            item = WidgetInstanceSerializer(instance).data
+            full = WidgetInstanceSerializer(instance).data
+            item = {
+                key: full[key]
+                for key in ("id", "name", "attempts", "embed_url", "created_at")
+            }
+            item["widget"] = {
+                "id": full["widget"]["id"],
+                "name": full["widget"]["name"],
+            }
             item["lti_data"] = [
                 {
-                    **LtiSerializer(embed).data,
+                    "context_id": embed.context_id,
                     "lti_resource_name": resource_link_ids[embed.resource_link],
+                    "resource_link": embed.resource_link,
                 }
                 for embed in embeds
             ]
