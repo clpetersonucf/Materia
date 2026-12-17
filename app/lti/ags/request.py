@@ -20,7 +20,6 @@ class AGSRequest:
             "Content-Type": "application/json",
             "User-Agent": "PyLTI1p3-client",
         }
-
         return headers
 
     def get(self, url):

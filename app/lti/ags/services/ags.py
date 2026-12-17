@@ -6,6 +6,7 @@ from django.db.models import Max
 from django.utils import timezone
 from lti.ags.client import AGSClient
 from lti.ags.exceptions import AGSClaimNotDefined, AGSNoLineItem, AGSNoPlayState
+from lti.services.launch import LTILaunchService
 
 logger = logging.getLogger(__name__)
 
@@ -46,11 +47,12 @@ class AGSService:
         completed_time = int(play.created_at.timestamp() + play.elapsed)
 
         score_url = (
-            f"{settings.URLS["BASE_URL"]}scores/single/{play.instance.id}/{play.id}"
+            f"{settings.URLS['BASE_URL']}scores/single/{play.instance.id}/{play.id}"
         )
 
         try:
-            ags = AGSClient(play_state)
+            registration = LTILaunchService.get_registration(play_state)
+            ags = AGSClient(registration, play_state)
             (
                 ags.score_builder()
                 .score_given(max_score)
